@@ -27,7 +27,7 @@ body:
     attributes:
       label: 版本
       description: App 的版本号，或者「浏览器版」。
-      placeholder: v0.4.6
+      placeholder: v2026.11.28
     validations:
       required: true
   - type: input
