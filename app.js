@@ -70,7 +70,7 @@ window.assetboardConnectionState=connections=>{
  if('notifications' in connections&&currentView()==='upcoming'&&!query)render();
  autoSyncCloudflare();
 };
-let state=structuredClone(seed),query='',view='all',layoutMode='wall',upcomingMode='list',history=[],future=[],activeAsset=null,lastFocus=null,toastTimer,assetFormSnapshot=null;
+let state=structuredClone(seed),query='',view='all',catFilter={view:'',key:''},layoutMode='wall',upcomingMode='list',history=[],future=[],activeAsset=null,lastFocus=null,toastTimer,assetFormSnapshot=null;
 let migratedLegacyData=false;
 try{const saved=demoMode?window.assetboardDemoBoard():nativeStore?nativeStore.data:JSON.parse(localStorage.getItem(key));if(saved&&Array.isArray(saved.blocks)&&Array.isArray(saved.assets)&&saved.blocks.every(b=>cats[b.id])){const migration=removeUntouchedDemo(saved);state=migration.board;migratedLegacyData=!!(migration.removed||migration.removedBlocks);}}catch{} if(!Array.isArray(state.deletedExternalIds))state.deletedExternalIds=[];
 // A block is its category id and whether its group is folded; nothing else is kept.
@@ -341,7 +341,7 @@ function boardMixes(){return cleanMixes(state.views,Object.keys(cats));}
 function mixOf(v){return typeof v==='string'&&v.startsWith('mix:')?boardMixes().find(x=>'mix:'+x.id===v)||null:null;}
 function mixAssets(mix){return liveAssets().filter(a=>mix.types.includes(a.type));}
 function currentView(){if(view==='all'||view==='upcoming')return view;if(mixOf(view))return view;if(projectViewName(view))return projectAssets(state.assets,projectViewName(view)).length?view:'all';if(view==='hidden')return state.assets.some(isHidden)?'hidden':'all';return cats[view]&&categoryIds().includes(view)?view:'all';}
-function setView(next){if(!['all','upcoming','hidden'].includes(next)&&!cats[next]&&!projectViewName(next)&&!mixOf(next))return;view=next;writeViewPrefs();if(query){query='';$('#search').value='';}render();boardScroller().scrollTo(0,0);}
+function setView(next){if(!['all','upcoming','hidden'].includes(next)&&!cats[next]&&!projectViewName(next)&&!mixOf(next))return;view=next;catFilter={view:'',key:''};writeViewPrefs();if(query){query='';$('#search').value='';}render();boardScroller().scrollTo(0,0);}
 // 即将到来 has its own pair (list or month calendar); every other view list, grid or timeline, and 全部资产 the tile wall too (the
 // default; board-wall.js). A search is always a list or a grid; a view without the wall shows the list in its place.
 function setLayout(next){if(currentView()==='upcoming'&&!query){if(!['list','calendar'].includes(next)||next===upcomingMode)return;upcomingMode=next;}else{if(!['list','grid','timeline','wall'].includes(next)||next===shownLayout(currentView()))return;layoutMode=next;}writeViewPrefs();render();}
@@ -516,8 +516,14 @@ function boardHtml(v){
  const live=liveAssets();
  if(cats[v]){
   const list=arranged(v,live.filter(a=>a.type===v));
-  const band=v==='ai'&&typeof aiQuotaBandHtml==='function'?aiQuotaBandHtml(list):groupNote(v,list);
-  return {html:list.length?band+groupHtml({id:v,title:cats[v].name,list,reorder:true,head:false}):viewEmpty(`<span class="g-icon">${icon(v)}</span>`,tr('还没有{name}',{name:esc(cats[v].name)}),`<button class="button" data-action="add-asset" data-id="${v}">${ui('plus')}${tr('添加')}</button>`),count:list.length};
+  const wanted=catFilter.view===v?catFilter.key:'';
+  const filtered=wanted&&typeof categoryFilterItems==='function'?categoryFilterItems(v,list,state.assets,wanted,typeof catOpts==='function'?catOpts():{}):list;
+  const effectiveKey=filtered.length?wanted:'';
+  if(wanted&&!effectiveKey)catFilter={view:'',key:''};
+  const displayList=effectiveKey?filtered:list;
+  const catBand=typeof categoryBandHtml==='function'?categoryBandHtml(v,list,{activeFilter:effectiveKey}):'';
+  const extraBand=v==='ai'&&typeof aiQuotaBandHtml==='function'?aiQuotaBandHtml(list):groupNote(v,list);
+  return {html:list.length?catBand+extraBand+groupHtml({id:v,title:cats[v].name,list:displayList,reorder:!effectiveKey,head:false}):viewEmpty(`<span class="g-icon">${icon(v)}</span>`,tr('还没有{name}',{name:esc(cats[v].name)}),`<button class="button" data-action="add-asset" data-id="${v}">${ui('plus')}${tr('添加')}</button>`),count:displayList.length};
  }
  const mix=mixOf(v);
  if(mix){
@@ -623,7 +629,7 @@ document.addEventListener('contextmenu',e=>{
 addEventListener('scroll',()=>closeMenu(false),{passive:true});
 // 手动录入 is the default and says nothing, so the detail names a source only for what came from elsewhere.
 function shownSource(a){return !a.source||a.source==='manual'?'':sourceLabel(a);}
-function sourceLabel(a){if(a.source==='local')return tr('本机读取');if(a.source==='tailscale')return tr('从 Tailscale 添加');if(a.source==='peer')return tr('从配对的 Mac 读取');if(a.syncMissing)return tr('{source} 本次未返回',{source:SYNC_SOURCE_NAMES[a.source]||a.source});if(Object.hasOwn(REGISTRARS,a.source||''))return `${REGISTRARS[a.source].name} · ${a.syncStatus?tr(a.syncStatus):tr('状态未知')}`;if(Object.hasOwn(CLOUD_IMPORTS,a.source||''))return `${CLOUD_IMPORTS[a.source].name} · ${a.syncStatus?tr(a.syncStatus):tr('状态未知')}`;if(a.source==='github')return tr('GitHub 仓库 · {status}',{status:a.syncStatus?tr(a.syncStatus):tr('状态未知')});if(a.source==='cloudflare')return `Cloudflare ${a.resourceKind||'Zone'} · ${a.syncStatus?tr(a.syncStatus):tr('状态未知')}`;return {manual:tr('手动录入'),agent:tr('外部工具添加'),demo:tr('演示资产'),ssh:'~/.ssh/config',csv:a.importedFrom?tr('{file} 导入',{file:tr(a.importedFrom)}):tr('表格导入')}[a.source]||tr('导入');}
+function sourceLabel(a){if(a.source==='local')return tr('本机读取');if(a.source==='hardware')return tr('从本机外设添加');if(a.source==='tailscale')return tr('从 Tailscale 添加');if(a.source==='peer')return tr('从配对的 Mac 读取');if(a.syncMissing)return tr('{source} 本次未返回',{source:SYNC_SOURCE_NAMES[a.source]||a.source});if(Object.hasOwn(REGISTRARS,a.source||''))return `${REGISTRARS[a.source].name} · ${a.syncStatus?tr(a.syncStatus):tr('状态未知')}`;if(Object.hasOwn(CLOUD_IMPORTS,a.source||''))return `${CLOUD_IMPORTS[a.source].name} · ${a.syncStatus?tr(a.syncStatus):tr('状态未知')}`;if(a.source==='github')return tr('GitHub 仓库 · {status}',{status:a.syncStatus?tr(a.syncStatus):tr('状态未知')});if(a.source==='cloudflare')return `Cloudflare ${a.resourceKind||'Zone'} · ${a.syncStatus?tr(a.syncStatus):tr('状态未知')}`;return {manual:tr('手动录入'),agent:tr('外部工具添加'),demo:tr('演示资产'),ssh:'~/.ssh/config',csv:a.importedFrom?tr('{file} 导入',{file:tr(a.importedFrom)}):tr('表格导入')}[a.source]||tr('导入');}
 function dateText(a){const status=assetDateStatus(a);if(status.level==='none')return a.date||tr('待补充');return [status.label.startsWith(status.date)?status.label:`${status.date} · ${status.label}`,billingCycles[a.cycle]?billingCycles[a.cycle].label:''].filter(Boolean).join(' · ');}
 // Manual display order from the inspector menu: bring one record to the front of its category, or go back to recency order.
 function manualOrder(type){return !!state.cardOrder?.[type]?.length;}
@@ -642,10 +648,10 @@ function showDetail(id,{focus,still}={}){
  const primary=a.hiddenAt?`<button class="button primary" data-action="restore-asset" data-id="${esc(id)}">${tr('恢复显示')}</button>`:realLink?`<button class="button primary" data-action="external" data-id="${esc(id)}" title="${tr('打开管理页')}">${ui('external')}${tr('打开')}</button>`:'';
  const renew=renewable(a)?`<button class="button" data-action="renew" data-id="${esc(id)}" title="${tr('{action}（R）',{action:renewWord(a)})}">${renewWord(a)}</button>`:'';
  const actions=`<div class="detail-actions main-actions">${primary}<button class="button${primary?' soft':' primary'}" data-action="edit-asset" data-id="${esc(id)}">${tr('编辑')}</button>${renew}<button class="button icon-only detail-more" data-action="asset-menu" data-id="${esc(id)}" aria-haspopup="menu" aria-expanded="false" aria-label="${tr('更多操作')}" title="${tr('更多操作')}">${ui('more')}</button></div>`;
- const source={tailscale:tr('从本机 Tailscale 的设备列表添加。名称和地址可以自己改；打开「Tailscale 在线状态」后按它显示在不在线。'),cloudflare:nativeStore&&!proOff?tr('同步自 Cloudflare。账号和状态下次同步按平台值更新，你改过的名称会保留；Cloudflare 上新增的域名在「文件 → 同步 Cloudflare…」重新同步后出现。'):tr('同步自 Cloudflare。账号和状态下次同步按平台值更新，你改过的名称会保留。'),github:tr('同步自 GitHub，名称和账号下次同步会按平台值更新。'),...Object.fromEntries(Object.entries(REGISTRARS).map(([id,r])=>[id,tr('从 {name} 读取。到期日和自动续费下次同步按注册商的值更新，你改过的名称会保留；在「导入 › 注册商」重新同步。',{name:r.name})])),...Object.fromEntries(Object.entries(CLOUD_IMPORTS).map(([id,c])=>[id,tr('从 {name} 读取。状态、地址和地区下次同步按平台的值更新，你改过的名称和费用会保留；在「导入 › 云平台」重新同步。',{name:c.name})])),ssh:tr('来自 ~/.ssh/config，名称和主机下次导入会按配置更新。'),csv:tr('从{file}导入；再导入同一份文件时，同名默认跳过。',{file:a.importedFrom?tr(a.importedFrom):tr('表格')}),manual:'',demo:tr('演示数据，不代表实际账户。')}[a.source]??'';
+ const source={hardware:tr('从本机端口与外设列表添加，名称和备注可以自己改。'),tailscale:tr('从本机 Tailscale 的设备列表添加。名称和地址可以自己改；打开「Tailscale 在线状态」后按它显示在不在线。'),cloudflare:nativeStore&&!proOff?tr('同步自 Cloudflare。账号和状态下次同步按平台值更新，你改过的名称会保留；Cloudflare 上新增的域名在「文件 → 同步 Cloudflare…」重新同步后出现。'):tr('同步自 Cloudflare。账号和状态下次同步按平台值更新，你改过的名称会保留。'),github:tr('同步自 GitHub，名称和账号下次同步会按平台值更新。'),...Object.fromEntries(Object.entries(REGISTRARS).map(([id,r])=>[id,tr('从 {name} 读取。到期日和自动续费下次同步按注册商的值更新，你改过的名称会保留；在「导入 › 注册商」重新同步。',{name:r.name})])),...Object.fromEntries(Object.entries(CLOUD_IMPORTS).map(([id,c])=>[id,tr('从 {name} 读取。状态、地址和地区下次同步按平台的值更新，你改过的名称和费用会保留；在「导入 › 云平台」重新同步。',{name:c.name})])),ssh:tr('来自 ~/.ssh/config，名称和主机下次导入会按配置更新。'),csv:tr('从{file}导入；再导入同一份文件时，同名默认跳过。',{file:a.importedFrom?tr(a.importedFrom):tr('表格')}),manual:'',demo:tr('演示数据，不代表实际账户。')}[a.source]??'';
  const notes=a.notes||source?`<details><summary>${a.notes?tr('备注'):tr('来源')}${a.notes&&source?' · '+tr('来源'):''}</summary>${a.notes?`<p>${esc(a.notes)}</p>`:''}${source?`<p>${source}</p>`:''}</details>`:'';
  const iconButton=nativeStore&&!demoMode&&!a.hiddenAt&&!hasRealIcon(a)?(iconFetching.has(id)?`<button class="text-button detail-icon-fetch" disabled>${tr('获取中…')}</button>`:`<button class="text-button detail-icon-fetch" data-action="icon-fetch" data-id="${esc(id)}" title="${esc(iconHost(a)?tr('从 {site} 获取网站图标',{site:iconSiteFor(iconSites(),iconHost(a))}):tr('填写网站域名获取图标'))}">${tr('获取图标')}</button>`):'';
- $('#detail-content').innerHTML=`<div class="detail-head">${tile(a,'lg')}<span class="eyebrow">${esc(cats[a.type].one)}${a.stopped?' · '+tr('已停用'):''}${a.hiddenAt?' · '+tr('已隐藏'):''}</span>${iconButton}</div><h2>${esc(veil(a.name))}</h2>${sub?`<p class="detail-sub">${esc(sub)}</p>`:''}${a.purpose?`<span class="detail-badge">${esc(a.purpose)}</span>`:''}${actions}${a.hiddenAt?'':quickRow(a)}<div class="facts">${detailFacts(a,lastSync)}${extraFacts(a)}${keepFacts(a)}</div>${paymentsSection(a)}${typeof pullsSection==='function'?pullsSection(a):''}${linkSection(a)}${notes}`;
+ $('#detail-content').innerHTML=`<div class="detail-head">${tile(a,'lg')}<span class="eyebrow">${esc(cats[a.type].one)}${a.stopped?' · '+tr('已停用'):''}${a.hiddenAt?' · '+tr('已隐藏'):''}</span>${iconButton}</div><h2>${esc(veil(a.name))}</h2>${sub?`<p class="detail-sub">${esc(sub)}</p>`:''}${a.purpose?`<span class="detail-badge">${esc(a.purpose)}</span>`:''}${actions}${a.hiddenAt?'':quickRow(a)}<div class="facts">${detailFacts(a,lastSync)}${extraFacts(a)}${keepFacts(a)}</div>${paymentsSection(a)}${typeof pullsSection==='function'?pullsSection(a):''}${typeof deviceHardwareSection==='function'?deviceHardwareSection(a):''}${linkSection(a)}${notes}`;
  $('#detail').hidden=false;if(!wasOpen&&!still)detailMotion(true);markSelected();
  if(focus??(wasOpen?inside:!inspectorDocked()))$('#close-detail').focus();
 }
@@ -1051,7 +1057,7 @@ function roomDone(){
 }
 function closeDetail(){if(!$('#detail').hidden)detailMotion(false);$('#detail').hidden=true;activeAsset=null;markSelected();if(lastFocus?.isConnected)lastFocus.focus();}
 // Dialog widths by content: short confirmations narrow, lists wide, forms in between.
-const MODAL_SIZES={connect:'l',asset:'xl',prefs:'l',confirm:'s',inbox:'l','import-preview':'l',agent:'l',network:'l',cost:'l'};
+const MODAL_SIZES={connect:'l',asset:'xl',prefs:'l',confirm:'s',inbox:'l','import-preview':'l',agent:'l',network:'l',cost:'l','hw-port':'l','hw-add':'l'};
 function modal(title,html,view=''){const dialog=$('#modal'),content=$('#modal-content'),scroll=dialog.open&&dialog.dataset.view===view?content.scrollTop:0;$('#modal-title').textContent=title;content.innerHTML=html;dialog.dataset.view=view;dialog.dataset.size=MODAL_SIZES[view]||'';if(!html.includes('id="asset-form"')&&!html.includes("id='asset-form'")&&!html.includes('id="dirty-save"'))assetFormSnapshot=null;if(nativeStore)content.querySelectorAll('.form-note').forEach(el=>{if(el.textContent.includes(tr('浏览器')))el.textContent=el.textContent.replaceAll(tr('当前浏览器'),tr('此 Mac')).replaceAll(tr('此浏览器'),tr('此 Mac'));});if(!dialog.open)dialog.showModal();content.scrollTop=scroll;
  // Opening puts focus on the close button, which draws a ring before anything was pressed; start in the body instead.
  if(document.activeElement===$('#close-modal')||!dialog.contains(document.activeElement))content.focus({preventScroll:true});
@@ -1167,6 +1173,7 @@ function importHub(){
    ${featureOn('agent')?source('agent-setup','terminal',tr('MCP 接入'),tr('让外部 AI 工具或脚本查询、添加、修改资产')):''}
    ${native?source('cloudflare-import','cloud','Cloudflare'):''}
    ${native?source('tailnet-import','server','Tailscale',tr('从 tailnet 添加设备和服务器')):''}
+   ${native||demoMode?source('hw-add-open','stack',tr('本机外设'),tr('添加本机连接的显示器、外设与线缆')):''}
    ${slotHtml('importSources',ctx)}
    ${native?source('ocr-import','image',tr('截图'),tr('选择截图或 PDF')):''}
    ${demoMode?`<button class="button primary" data-action="import-demo-sample">${tr('试用示例')}</button>`:''}
@@ -3071,6 +3078,8 @@ document.addEventListener('click',e=>{const button=e.target.closest('[data-actio
  if(fromRail&&action==='view'){setView(id);$('#sidebar .nav-item.active')?.focus();return;}
  if(action==='detail'){if($('#modal').open)$('#modal').close();showDetail(id,{focus:e.detail===0||!inspectorDocked()});}
  else if(action==='view')setView(id);
+ else if(action==='cat-filter'){const v=currentView(),key=button.dataset.key||'';catFilter=catFilter.view===v&&catFilter.key===key?{view:'',key:''}:{view:v,key};render();}
+ else if(action==='cat-filter-clear'){catFilter={view:'',key:''};render();}
  else if(action==='layout')setLayout(id);
  else if(action==='density')setDensity(id);
  else if(action==='wall-tidy')freeTidyWall();

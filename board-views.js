@@ -32,6 +32,164 @@ function groupCostHtml(list){
  return t.items.length?`<span class="g-cost" title="${tr('周期费用合计，按 {cur} 换算；点开看明细、换币种',{cur})}">${tr('约 {money} / 月',{money:esc(formatMoney(t.monthly,cur))})}</span>`:'';
 }
 
+// MARK: Category property strip (`.cat-band`)
+// Options handed to categoryFacts / categoryFilterItems so pure category-summary.js can inspect probes, hardware, and device shapes.
+function catOpts(v=''){
+ if(v==='device'&&typeof hwOn==='function'&&hwOn()&&!demoMode&&nativeStore&&!hwNow&&typeof hwRefresh==='function')hwRefresh(false);
+ const hw=typeof hwOn==='function'&&hwOn()&&typeof hwData==='function'?hwData():null;
+ let hwSummary=null;
+ if(hw){
+  const ports=hw.ports||[],displays=hw.displays||[];
+  const warn=typeof hwPortTone==='function'?ports.filter(p=>hwPortTone(p,displays)==='amber').length:0;
+  const first=ports.find(p=>p.connected)||ports[0];
+  const unmatched=typeof hardwareCandidates==='function'?hardwareCandidates(hw,state.assets).unmatched.length:0;
+  hwSummary={connected:ports.filter(p=>p.connected).length,total:ports.length,warn,firstPortId:first?.id||'',unmatched};
+ }
+ return {
+  currency:totalCurrency(),rates:fx.rates,paymentsSince:state.paymentsSince||'',
+  probe:typeof probeState==='function'?probeState:null,
+  serverPlace:typeof serverPlace==='function'?serverPlace:null,
+  diskUsed:typeof deviceDiskUsed==='function'?deviceDiskUsed:null,
+  deviceKind:typeof deviceKindOf==='function'?deviceKindOf:null,
+  hwSummary
+ };
+}
+function catChipLabel(c){
+ if(c.kind==='provider')return c.value;
+ if(c.kind==='region')return `${regionFlag(c.value)} ${regionName(c.value)}`.trim();
+ if(c.kind==='network')return tr(c.value);
+ if(c.kind==='cycle')return billingCycles[c.value]?.label||c.value;
+ if(c.kind==='deviceKind')return DEVICE_KINDS[c.value]||tr('其他');
+ if(c.kind==='repo')return {private:tr('私有'),public:tr('公开'),archived:tr('已归档')}[c.value]||c.value;
+ if(c.kind==='flag'){
+  const map={
+   due:()=>tr('即将或已过期'),autoRenewOff:()=>tr('自动续费关'),icp:()=>tr('有备案'),alert:()=>tr('注册局提醒'),
+   unmounted:()=>tr('未挂服务器'),offline:()=>tr('离线'),ssh:()=>tr('有 SSH'),local:()=>tr('本地'),
+   diskTight:()=>tr('磁盘紧张'),free:()=>tr('免费'),promo:()=>tr('优惠中'),credit:()=>tr('预付额度'),
+   ciFail:()=>tr('CI 失败'),localPath:()=>tr('有本地目录'),recent:()=>tr('近 30 天'),sleep:()=>tr('会休眠'),
+   hosted:()=>tr('已挂主机'),stopped:()=>tr('已停用'),oneOff:()=>tr('买断'),recurring:()=>tr('周期付费'),
+   trouble:()=>tr('卡/号异常'),unlinked:()=>tr('未关联支出'),sole:()=>tr('唯一验证号'),
+   noVerify:()=>tr('缺验证号'),soleVerify:()=>tr('仅单验证号'),recoveryGap:()=>tr('缺找回方式')
+  };
+  return map[c.value]?map[c.value]():c.value;
+ }
+ return c.value;
+}
+function categoryBandHtml(v,list,{activeFilter=''}={}){
+ if(!list?.length||typeof categoryFacts!=='function')return '';
+ const f=categoryFacts(v,list,state.assets,catOpts(v)),cur=totalCurrency();
+ const tile=(cls,action,id,label,value,note)=>{
+  const body=`<span class="cat-label">${esc(label)}</span><strong class="cat-value">${value}</strong><span class="cat-note">${esc(note)}</span>`;
+  return action?`<button type="button" class="cat-tile${cls?' '+cls:''}" data-action="${action}"${id?` data-id="${esc(id)}"`:''}>${body}</button>`:`<div class="cat-tile${cls?' '+cls:''}">${body}</div>`;
+ };
+ const dueTile=(label=tr('{n} 天内到期',{n:SOON_DAYS}))=>{
+  const cls=f.due.overdue?'overdue':f.due.soon?'soon':'',n=f.due.nearest;
+  return tile(cls,n?'detail':'',n?n.asset.id:'',label,formatCount(f.due.attention),n?`${displayName(n.asset)} · ${agendaWhen({days:n.days})}`:tr('都还宽裕'));
+ };
+ const costTile=()=>{
+  const has=f.cost.items.length>0;
+  return tile('',has?'cost-panel':'','',tr('每年合计'),has?esc(formatMoney(f.cost.yearly,cur)):'—',has?tr('约 {money} / 月',{money:esc(formatMoney(f.cost.monthly,cur))}):tr('未记费用'));
+ };
+ const top2=(items,fmt)=>items.slice(0,2).map(fmt).join(' · ');
+ let tiles=[];
+ if(v==='domain'){
+  tiles=[
+   tile('','','',tr('域名数量'),formatCount(f.total),f.registrars[0]?tr('主力 {name} ({n})',{name:f.registrars[0].value,n:formatCount(f.registrars[0].count)}):tr('未记注册商')),
+   dueTile(),
+   tile('','','',tr('解析与托管'),tr('{n} 已挂',{n:formatCount(f.mountedCount)}),[f.dnsCount?tr('{n} DNS 托管',{n:formatCount(f.dnsCount)}):'',f.icpCount?tr('{n} 已备案',{n:formatCount(f.icpCount)}):'',f.autoRenewOff?tr('{n} 自动续费关',{n:formatCount(f.autoRenewOff)}):''].filter(Boolean).join(' · ')||tr('尚未挂载服务器')),
+   costTile()
+  ];
+ }else if(v==='server'){
+  tiles=[
+   tile('','','',cats.server.name,formatCount(f.total),[f.cloudCount?tr('云上 {n}',{n:formatCount(f.cloudCount)}):'',f.localCount?tr('本地 {n}',{n:formatCount(f.localCount)}):''].filter(Boolean).join(' · ')||tr('暂无位置信息')),
+   f.probeRead
+    ?tile(f.probeOffline?'overdue':f.probeTight?'soon':'','','',tr('实时在线'),`${formatCount(f.probeOnline)} / ${formatCount(f.probeRead)}`,[f.probeOffline?tr('{n} 离线',{n:formatCount(f.probeOffline)}):'',f.probeTight?tr('{n} 内存紧张',{n:formatCount(f.probeTight)}):''].filter(Boolean).join(' · ')||tr('全部在线'))
+    :tile('','','',tr('SSH 接入'),formatCount(f.sshCount),f.providers[0]?tr('主力 {name}',{name:f.providers[0].value}):tr('按地址或别名')),
+   tile('','','',tr('承载资产'),formatCount(f.mountedAssets),f.serversWithMounts?tr('分布 {n} 台服务器',{n:formatCount(f.serversWithMounts)}):tr('未挂载资产')),
+   costTile()
+  ];
+ }else if(v==='device'){
+  const local=f.localMac,hwOpen=typeof hwOn==='function'&&hwOn();
+  tiles=[
+   tile('','','',tr('设备数量'),formatCount(f.total),top2(f.kinds,k=>`${DEVICE_KINDS[k.value]||tr('其他')} ${formatCount(k.count)}`)),
+   tile(f.localDiskUsed>=90||f.diskTightCount?'soon':'',local?'detail':'',local?local.id:'',tr('本机磁盘'),f.localDiskUsed!=null?`${f.localDiskUsed}%`:'—',local?[local.chip,typeof deviceMemory==='function'?deviceMemory(local.memoryBytes):''].filter(Boolean).join(' · ')||displayName(local):tr('未读到本机')),
+   tile(f.hwPortsWarn?'soon':'',f.hwFirstPortId?'hw-port':'',f.hwFirstPortId,tr('本机接口'),f.hwPortsConnected!=null?`${formatCount(f.hwPortsConnected)} / ${formatCount(f.hwPortsTotal)}`:'—',f.hwPortsWarn?tr('{n} 个接口需注意',{n:formatCount(f.hwPortsWarn)}):f.hwPortsTotal?tr('查看端口与引脚图'):tr('仅 Mac App 可读')),
+   tile('',hwOpen?'hw-add-open':'','',tr('外设发现'),f.hwPortsTotal!=null?formatCount(f.hwUnmatched):f.due.attention?formatCount(f.due.attention):'—',f.hwPortsTotal!=null?(f.hwUnmatched?tr('可一键记为设备'):tr('已全部登记')):tr('检查外接显示器与外设'))
+  ];
+ }else if(v==='subscription'){
+  tiles=[
+   tile('','','',tr('订阅数量'),formatCount(f.total),[f.recurringCount?tr('{n} 周期',{n:formatCount(f.recurringCount)}):'',f.freeCount?tr('{n} 免费',{n:formatCount(f.freeCount)}):''].filter(Boolean).join(' · ')||tr('无周期记录')),
+   dueTile(tr('30 天内扣款')),
+   tile('','','',tr('计费周期'),f.promoCount?tr('{n} 项优惠中',{n:formatCount(f.promoCount)}):(f.cycles[0]?billingCycles[f.cycles[0].value].label:tr('未设周期')),top2(f.cycles,c=>`${billingCycles[c.value].label} ${formatCount(c.count)}`)||tr('未设周期')),
+   costTile()
+  ];
+ }else if(v==='ai'){
+  tiles=[
+   tile('','','',cats.ai.name,formatCount(f.total),f.stoppedCount?tr('启用 {on} · 停用 {off}',{on:formatCount(f.activeCount),off:formatCount(f.stoppedCount)}):tr('全部启用')),
+   tile('','','',tr('服务平台'),formatCount(f.providers.length),top2(f.providers,p=>`${p.value} ${formatCount(p.count)}`)||tr('未填平台')),
+   tile(f.due.overdue?'overdue':f.due.soon?'soon':'',f.due.nearest?'detail':'',f.due.nearest?f.due.nearest.asset.id:'',tr('续费与额度'),f.due.attention?formatCount(f.due.attention):formatCount(f.creditCount),f.due.nearest?`${displayName(f.due.nearest.asset)} · ${agendaWhen({days:f.due.nearest.days})}`:f.creditCount?tr('{n} 项预付额度',{n:formatCount(f.creditCount)}):tr('都还宽裕')),
+   costTile()
+  ];
+ }else if(v==='repository'){
+  const ciVal=f.ciFail?tr('{n} 失败',{n:formatCount(f.ciFail)}):f.ciOk?tr('{n} 通过',{n:formatCount(f.ciOk)}):'—';
+  tiles=[
+   tile('','','',tr('仓库数量'),formatCount(f.total),[f.privateCount?tr('私有 {n}',{n:formatCount(f.privateCount)}):'',f.publicCount?tr('公开 {n}',{n:formatCount(f.publicCount)}):'',f.archivedCount?tr('归档 {n}',{n:formatCount(f.archivedCount)}):''].filter(Boolean).join(' · ')),
+   tile('','','',tr('近期活跃'),tr('{n} 个近 30 天',{n:formatCount(f.recent30dCount)}),f.accounts[0]?tr('账号 {name}',{name:veilAccount(f.accounts[0].value)}):tr('按推送时间')),
+   tile(f.ciFail?'overdue':'','','',tr('CI 状态'),ciVal,[f.ciRunning?tr('{n} 运行中',{n:formatCount(f.ciRunning)}):'',f.ciOk?tr('{n} 通过',{n:formatCount(f.ciOk)}):''].filter(Boolean).join(' · ')||tr('未读取运行记录')),
+   tile('','','',tr('本地与部署'),formatCount(f.localPathCount+f.mountedCount),[f.localPathCount?tr('{n} 本地目录',{n:formatCount(f.localPathCount)}):'',f.mountedCount?tr('{n} 已部署',{n:formatCount(f.mountedCount)}):''].filter(Boolean).join(' · ')||tr('纯远端仓库'))
+  ];
+ }else if(v==='database'){
+  tiles=[
+   tile('','','',cats.database.name,formatCount(f.total),top2(f.providers,p=>`${p.value} ${formatCount(p.count)}`)||tr('未填平台')),
+   tile('','','',tr('计费构成'),tr('{n} 免费',{n:formatCount(f.freeCount)}),tr('{n} 付费',{n:formatCount(f.paidCount)})),
+   tile(f.sleepCount>f.keepAliveCount?'soon':'','','',tr('休眠与保活'),formatCount(f.sleepCount),f.keepAliveCount?tr('{n} 项已设保活',{n:formatCount(f.keepAliveCount)}):f.sleepCount?tr('建议配置保活'):tr('无休眠规则')),
+   tile('','','',tr('挂载主机'),formatCount(f.hostedCount),f.hostedCount?tr('挂在服务器或部署服务'):tr('尚未挂载主机'))
+  ];
+ }else if(v==='deployment'||v==='storage'){
+  tiles=[
+   tile('','','',cats[v].name,formatCount(f.total),top2(f.providers,p=>`${p.value} ${formatCount(p.count)}`)||tr('未填平台')),
+   dueTile(),
+   tile('','','',tr('关联绑定'),formatCount(f.linkedCount),f.stoppedCount?tr('{n} 项已停用',{n:formatCount(f.stoppedCount)}):tr('已关联其他资产')),
+   costTile()
+  ];
+ }else if(v==='license'){
+  tiles=[
+   tile('','','',cats.license.name,formatCount(f.total),top2(f.providers,p=>`${p.value} ${formatCount(p.count)}`)||tr('未填厂商')),
+   dueTile(),
+   tile('','','',tr('授权类型'),tr('{n} 买断',{n:formatCount(f.oneOffCount)}),tr('{n} 周期续费',{n:formatCount(f.recurringCount)})),
+   costTile()
+  ];
+ }else if(v==='bankcard'){
+  const stCls=f.troubleCount||f.due.overdue?'overdue':f.due.soon?'soon':'';
+  const stNote=f.troubleCount?tr('{n} 张卡异常',{n:formatCount(f.troubleCount)}):f.due.nearest?`${displayName(f.due.nearest.asset)} · ${agendaWhen({days:f.due.nearest.days})}`:tr('全部正常');
+  tiles=[
+   tile('','','',cats.bankcard.name,formatCount(f.total),top2(f.networks,n=>`${tr(n.value)} ${formatCount(n.count)}`)||tr('未填卡组织')),
+   tile('','','',tr('支付关联'),tr('{n} 项在付',{n:formatCount(f.totalPaying)}),f.unlinkedCount?tr('{n} 张卡未关联支出',{n:formatCount(f.unlinkedCount)}):tr('全部已有挂账')),
+   tile(f.missed60d?'overdue':'','','',tr('30 天待扣'),formatCount(f.upcoming30d),f.missed60d?tr('近 60 天 {n} 笔未扣成',{n:formatCount(f.missed60d)}):tr('自动扣款正常')),
+   tile(stCls,f.due.nearest?'detail':'',f.due.nearest?f.due.nearest.asset.id:'',tr('卡状态与有效期'),formatCount(f.troubleCount+f.due.attention),stNote)
+  ];
+ }else if(v==='phone'){
+  tiles=[
+   tile('','','',cats.phone.name,formatCount(f.total),top2(f.regions,r=>`${regionFlag(r.value)} ${regionName(r.value)} ${formatCount(r.count)}`)||tr('未填地区')),
+   dueTile(tr('保号期限')),
+   tile(f.soleCount?'soon':'','','',tr('验证码依赖'),tr('{n} 项验证',{n:formatCount(f.totalVerifying)}),f.soleCount?tr('{n} 个号码为唯一验证号',{n:formatCount(f.soleCount)}):tr('均有备用验证')),
+   costTile()
+  ];
+ }else if(v==='appleid'||v==='google'){
+  tiles=[
+   tile('','','',cats[v].name,formatCount(f.total),top2(f.regions,r=>`${regionFlag(r.value)} ${regionName(r.value)} ${formatCount(r.count)}`)||tr('未填地区')),
+   tile('','','',tr('地区分布'),formatCount(f.regions.length),f.regions.slice(0,3).map(r=>regionFlag(r.value)||r.value).join(' ')||tr('未设地区')),
+   tile(f.noVerify?'soon':'','','',tr('验证号覆盖'),`${formatCount(f.withVerify)} / ${formatCount(f.total)}`,[f.noVerify?tr('{n} 个缺验证号',{n:formatCount(f.noVerify)}):'',f.soleVerify?tr('{n} 个仅单号',{n:formatCount(f.soleVerify)}):''].filter(Boolean).join(' · ')||tr('验证号码充足')),
+   tile(f.recoveryGapCount?'soon':'','','',tr('下游登录与找回'),tr('{n} 项登录',{n:formatCount(f.totalLogins)}),f.recoveryGapCount?tr('{n} 个找回待完善',{n:formatCount(f.recoveryGapCount)}):tr('找回设置完整'))
+  ];
+ }
+ const chipsHtml=f.chips.length?`<div class="cat-chips" role="group" aria-label="${tr('按属性筛选')}">${f.chips.map(c=>{
+  const on=activeFilter===c.key;
+  return `<button type="button" class="cat-chip${c.tone?' '+c.tone:''}" data-action="cat-filter" data-key="${esc(c.key)}" aria-pressed="${on}"><span>${esc(catChipLabel(c))}</span><span class="cat-chip-n">${formatCount(c.count)}</span></button>`;
+ }).join('')}${activeFilter?`<button type="button" class="text-button cat-clear" data-action="cat-filter-clear">${tr('清除筛选')}</button>`:''}</div>`:'';
+ return tiles.length?`<section class="cat-band" aria-label="${esc(cats[v].name)}">${`<div class="cat-kpis">${tiles.join('')}</div>`}${chipsHtml}</section>`:'';
+}
+
 // MARK: Grid card
 // A dated card leads with its day count; the bar is how much of the current cycle has gone. A record whose line is a question or
 // a state (续上了吗？, 冻结, 本次未返回) keeps that line and gets no number, so the number never contradicts it.
@@ -93,7 +251,7 @@ function calendarHtml(assets){
  let grid=week.map(w=>`<div class="cal-dow">${esc(w)}</div>`).join('');
  for(let i=0;i<cells;i++){
   const n=first-lead+i,inMonth=n>=first&&n<=last,date=new Date(n*DAY_MS).getUTCDate(),list=inMonth?days.get(n)||[]:[];
-  grid+=`<div class="cal-day${inMonth?'':' out'}${n===today?' today':''}"><span class="cal-n">${date}</span>${list.map(({a,tone,amount})=>`<button type="button" class="cal-ev${tone}" data-action="detail" data-id="${esc(a.id)}" title="${esc(displayName(a))}">${esc(displayName(a))}${amount?` <span class="cal-amt">${esc(formatMoney(amount,cur))}</span>`:''}</button>`).join('')}</div>`;
+  grid+=`<div class="cal-day${inMonth?'':' out'}${inMonth&&n===today?' today':''}"><span class="cal-n">${date}</span>${list.map(({a,tone,amount})=>`<button type="button" class="cal-ev${tone}" data-action="detail" data-id="${esc(a.id)}" title="${esc(displayName(a))}">${esc(displayName(a))}${amount?` <span class="cal-amt">${esc(formatMoney(amount,cur))}</span>`:''}</button>`).join('')}</div>`;
  }
  const all=[...days].sort((x,y)=>x[0]-y[0]).flatMap(([n,list])=>list.map(e=>({...e,n})));
  const rest=forecast.items.filter(i=>dayNumber(i.date)>=today).reduce((sum,i)=>sum+i.converted,0);

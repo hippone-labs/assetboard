@@ -1013,6 +1013,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         }
     }
 
+    /// 硬件与端口拓扑 (device-hardware.js): live power, CPU/GPU/mem, physical ports, cables (E-Marker), displays (EDID),
+    /// external volumes and peripherals. Never runs in demo mode; stays in memory only.
+    private var deviceHardwareReading = false
+    func readDeviceHardware(_ body: [String: Any]) {
+        let requestId = body["requestId"] as? Int ?? 0
+        guard !demoMode, !deviceHardwareReading else { return }
+        deviceHardwareReading = true
+        var screenNames: [UInt32: String] = [:]
+        for screen in NSScreen.screens {
+            if let num = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber {
+                screenNames[num.uint32Value] = screen.localizedName
+            }
+        }
+        DispatchQueue.global(qos: .utility).async {
+            var reply = DeviceHardware.read(screenNames: screenNames)
+            reply["requestId"] = requestId
+            DispatchQueue.main.async {
+                self.deviceHardwareReading = false
+                self.sendToPage("assetboardDeviceHardware", reply)
+            }
+        }
+    }
+
     func syncGitHubWithLocalCLI(users: [String]? = nil, details: Bool = false) {
         DispatchQueue.global(qos: .userInitiated).async {
             guard let path = LocalCLI.ghPath() else {
@@ -1383,6 +1406,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         }
         if body["action"] as? String == "deviceInfo" {
             readDeviceInfo(body)
+            return
+        }
+        if body["action"] as? String == "deviceHardware" {
+            readDeviceHardware(body)
             return
         }
         // Tailscale 在线状态 and 从 Tailscale 添加 (tailnet.js): the local Tailscale's node list, off the main thread. Never in a demo.
@@ -2685,6 +2712,7 @@ if CommandLine.arguments.contains(Updater.launchCheckFlag) {
     testDevicePairing()
 } else if CommandLine.arguments.contains("--test-device") {
     testDeviceInfo()
+    testDeviceHardware()
 } else if CommandLine.arguments.contains("--test-registrar") {
     testRegistrars()
 } else if CommandLine.arguments.contains("--test-cloud-import") {
