@@ -1,38 +1,44 @@
-# 参与 Assetboard
+[简体中文](CONTRIBUTING.zh-CN.md)
 
-谢谢你愿意帮忙。Assetboard 以 GPL-3.0 开源，issue 和 Pull Request 都欢迎。
+# Contributing to Assetboard
 
-## 能帮上忙的方式
+Thank you for helping improve Assetboard! Assetboard is open source under **GPL-3.0**, and both issues and Pull Requests are very welcome.
 
-| 你想做的 | 用哪个表单 | 说明 |
+## Ways to Help
+
+| What you want to do | Which form to use | Notes |
 | --- | --- | --- |
-| 报告问题 | 「问题反馈」 | 哪里不对、怎么复现、期望是什么 |
-| 补充服务商规则 | 「服务商规则」 | 比如某家云服务器过期几天后释放、某个注册商的宽限期和赎回期多长、某个运营商多久不用会停号。**最缺的就是这类信息** |
-| 提建议 | 「功能建议」 | 说你遇到的真实场景，比只描述想要的功能更有用 |
+| Report a bug | **问题反馈** (Bug Report) | What went wrong, how to reproduce it, and what you expected |
+| Add a provider rule | **服务商规则** (Provider Rule) | e.g., how many days after expiry a cloud server is released, a registrar's grace/redemption period, or a carrier's SIM keep-alive window. **This is what we need most.** |
+| Suggest an improvement | **功能建议** (Feature Request) | Sharing the real scenario you ran into is much more helpful than describing a feature in isolation |
 
-被采纳的规则和建议，会在发布说明里致谢提交者（不想署名可以在表单里说明）。
+Accepted provider rules and suggestions are credited in the release notes (let us know in the form if you prefer not to be named).
 
-## 服务商规则为什么要附官方来源
+## Why Provider Rules Require Official Sources
 
-Assetboard 会按这些规则提醒你「还剩几天能救」。规则错了，用户可能错过续费，数据和域名就没了。所以：
+Assetboard uses these rules to warn users how many days remain before data, servers, or domains are lost. An inaccurate rule can cause someone to miss a renewal. Please make sure to:
 
-- 每条规则都要附官方文档或公告的链接，论坛帖子和个人经验只能当补充。
-- 写清楚适用范围：哪个产品、哪种计费方式、哪些后缀或地区。
-- 官方说法有歧义的（比如「15 天内」到底含不含当天），照原文贴出来，作者核实后会按更保守的一天处理。
+- Attach a link to official documentation or announcements for every rule (forum posts and personal experience can be included as supporting context).
+- Specify the exact scope: which product, billing model, TLD/extension, or region applies.
+- Quote ambiguous wording verbatim (e.g., whether "within 15 days" is inclusive); after verification we err on the safer, more conservative day.
 
-## 提交时保护好隐私
+## Protect Your Privacy
 
-- 不要贴令牌、API key、完整卡号、完整手机号、账单原件。
-- 截图请用**演示模式**（App：`open Assetboard.app --args --demo`；浏览器版：地址后加 `?demo`），或者先打开顶栏小眼睛的**隐私模式**。
-- 需要贴数据时，先换成虚构的名字和日期。
+- Never post tokens, API keys, full bank card numbers, full phone numbers, or original billing statements.
+- Use **demo mode** for screenshots (Mac app: `open /Applications/Assetboard.app --args --demo`; browser UI: append `?demo`), or turn on **Privacy mode** (eye icon in the top bar).
+- Replace any real names, domains, and dates with fictional examples before sharing data.
 
-## 安全问题
+## Security Issues
 
-发现安全问题（比如令牌可能泄露、可以绕过隐私模式），请不要开公开 issue。在仓库的 **Security → Report a vulnerability** 里私下报告。
+If you discover a security vulnerability (such as token exposure or a Privacy mode bypass), please **do not open a public issue**. Report it privately via **[Security → Report a vulnerability](https://github.com/hippone-labs/assetboard/security/advisories/new)**. See [SECURITY.md](SECURITY.md) for details.
 
-## 提交代码
+## Submitting Code
 
-- 先开一个 issue 说清楚要改什么，大一点的改动先对一下方向，省得白写。
-- 构建、测试和代码约定见 [README.zh-CN.md](README.zh-CN.md#从源码构建) 的“从源码构建”。提交前跑 `node --test`；改了界面，跑相关的 `tests/*.playwright.js`；改了 Swift，在 Mac 上跑 `./desktop/build.sh`（会跑全部自测）。
-- 代码、测试、截图和提交说明里不要出现真实的个人信息、域名、邮箱、IP、令牌；示例数据只用 `example.*` 和保留地址段（`192.0.2.0/24`、`198.51.100.0/24`、`203.0.113.0/24`、`2001:db8::/32`）。
-- 提交的代码按 GPL-3.0 授权，和本仓库一致。开 Pull Request 即表示代码是你写的，或你有权按 GPL-3.0 提交（[Developer Certificate of Origin](https://developercertificate.org/)）。官方安装包就是用这份代码构建的。
+- Open an issue first to discuss what you plan to change, especially for larger features or refactors, so effort isn't wasted.
+- Branch from `main` using a clear prefix such as `feat/`, `fix/`, `docs/`, or `chore/`, and submit your changes via Pull Request. Merged head branches are automatically deleted.
+- See [Build from Source](README.md#build-from-source) in `README.md` for build steps and layout. Before opening a PR:
+  - Run `node --test` (pure-JS unit tests).
+  - Run relevant `tests/*.playwright.js` (or `node tools/browser-tests.js`) if you changed the UI.
+  - Run `./desktop/build.sh` on macOS (builds the app and runs native self-tests) if you changed Swift or desktop files.
+- Never include real personal info, domains, emails, IPs, or tokens in code, tests, screenshots, or commit messages. Use only `example.*` and reserved IP ranges (`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`, `2001:db8::/32`).
+- Contributions are licensed under **GPL-3.0**, matching this repository. Opening a Pull Request certifies that the code is your own work or that you have the right to submit it under GPL-3.0 ([Developer Certificate of Origin](https://developercertificate.org/)). Official releases are built directly from this source.

@@ -195,7 +195,7 @@ node --test               # 单元测试（Node 22+，无需装包）
 
 ## 参与与许可证
 
-欢迎提交 Bug、**服务商过期与宽限期规则**与 Pull Request，见 [CONTRIBUTING.md](CONTRIBUTING.md) 或 [issue 表单](https://github.com/hippone-labs/assetboard/issues/new/choose)。邮件：`lihaosong1109@gmail.com`。
+欢迎提交 Bug、**服务商过期与宽限期规则**与 Pull Request，见 [CONTRIBUTING.zh-CN.md](CONTRIBUTING.zh-CN.md) 或 [issue 表单](https://github.com/hippone-labs/assetboard/issues/new/choose)。邮件：`lihaosong1109@gmail.com`。
 
 基于 **[GPL-3.0](LICENSE)** 开源。
 
