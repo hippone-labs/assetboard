@@ -615,7 +615,7 @@ test('every write stamps the record; a GitHub repository keeps GitHub\'s updated
  delete paid.updatedAt;
  assert.ok(D.removePayment(paid,paid.payments[0].id)&&paid.updatedAt,'removing a payment stamps');
  delete paid.updatedAt;
- assert.ok(D.renewAsset(paid,{until:'2027-01-01'}).ok&&paid.updatedAt,'a renewal stamps');
+ assert.ok(D.renewAsset(paid,{until:'2027-01-01',now:new Date('2026-11-15T12:00:00')}).ok&&paid.updatedAt,'a renewal stamps');
 });
 test('after a merge a one-sided link is settled by the side changed last',()=>{
  // The account came back from the backup holding the old card; locally the card was unlinked and a new card linked later.
