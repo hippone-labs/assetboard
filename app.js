@@ -480,6 +480,30 @@ function groupHtml({id,title,glyph='',list,fold=false,folded=false,reorder=false
  return `<section class="group${folded?' folded':''}${head?'':' solo'}${deco?.cls||''}" data-group="${id}" aria-label="${esc(title)}"${wall?` style="--tilt:${wallTilt(id)}"`:''}>${deco?.html||''}${heading}${folded?'':note}${folded?'':`<div class="group-body ${grid?'grid':'list'}" id="group-${id}"${reorder?` data-reorder="${id}"`:''}>${list.map(a=>itemHtml(a,{withType,grid,wall})).join('')}</div>`}</section>`;
 }
 // A line under a category's title: 代码仓库 sums up its open pull requests (pulls-view.js).
+// 需要留意 on top of a category view (2026-12-02, hans: the other categories after the AI 额度 band): one line per record, its most
+// urgent, red first, then amber, then news; a date only once it is a week out, since the summary above already counts the month.
+// Nothing to say, no band. Says only what the rows and the detail already know (eventInfo, the live readings, the registry, offers).
+const ATTENTION_LINES=6,ATTENTION_DATE_DAYS=7,ATTENTION_PROMO_DAYS=14;
+function attentionOf(a){
+ if(a.stopped||isHidden(a))return null;
+ const live=typeof probeState==='function'?probeState(a):null;
+ if(live&&live.tone==='red')return {level:'red',text:live.text};
+ const info=eventInfo(a),status=assetDateStatus(a);
+ const dateOnly=info.text===status.label||info.text===tr('额度{status}',{status:status.label});
+ if(info.text&&/\bwarn\b/.test(info.cls)&&!(dateOnly&&status.level==='soon'&&status.days>ATTENTION_DATE_DAYS))return {level:/overdue/.test(info.cls)?'red':'amber',text:info.text};
+ if(live&&live.tone==='amber')return {level:'amber',text:live.text};
+ if(registryChangeOf(a))return {level:'amber',text:tr('注册商或 NS 变了')};
+ const promo=validPromotion(a.promotion),left=promo&&!promo.settledAt?dayNumber(promo.end)-localDay(new Date()):null;
+ if(left!=null&&left>=0&&left<=ATTENTION_PROMO_DAYS)return {level:'',text:tr('优惠 {end} 结束，之后 {regular}',{end:promo.end,regular:formatMoney(promo.regularAmount,promo.currency)})};
+ return null;
+}
+function attentionBandHtml(list){
+ const rank={red:0,amber:1,'':2},all=list.map(a=>({a,s:attentionOf(a)})).filter(x=>x.s).sort((x,y)=>rank[x.s.level]-rank[y.s.level]);
+ if(!all.length)return '';
+ const lines=all.slice(0,ATTENTION_LINES).map(({a,s})=>`<li class="aq-line${s.level?' '+s.level:''}">${s.level?'<i class="dot" aria-hidden="true"></i>':''}<span>${esc(tr('{name}：{text}',{name:displayName(a),text:s.text}))}</span><button class="text-button" data-action="detail" data-id="${esc(a.id)}">${tr('查看')}</button></li>`).join('');
+ const more=all.length-ATTENTION_LINES;
+ return `<section class="aq-band attention-band" aria-label="${tr('需要留意')}"><header class="aq-head"><span class="aq-title">${tr('需要留意')}</span><span class="aq-meta">${more>0?tr('{n} 项，先列最急的 {m} 项',{n:all.length,m:ATTENTION_LINES}):tr('{n} 项',{n:all.length})}</span></header><ul class="aq-lines">${lines}</ul></section>`;
+}
 function groupNote(id,list){return id==='repository'&&typeof pullsSumHtml==='function'?pullsSumHtml(list):'';}
 function categoryActions(id){return `<button class="icon-button" data-action="add-asset" data-id="${id}" aria-label="${tr('添加{name}',{name:esc(cats[id].name)})}" title="${tr('添加{name}',{name:esc(cats[id].name)})}">${ui('plus')}</button><button class="icon-button" data-action="view" data-id="${id}" aria-label="${tr('只看{name}',{name:esc(cats[id].name)})}" title="${tr('只看{name}',{name:esc(cats[id].name)})}">${ui('chevron')}</button>`;}
 function arranged(id,list){return arrangeAssets(list,state.cardOrder?.[id]);}
@@ -522,7 +546,7 @@ function boardHtml(v){
   if(wanted&&!effectiveKey)catFilter={view:'',key:''};
   const displayList=effectiveKey?filtered:list;
   const catBand=typeof categoryBandHtml==='function'?categoryBandHtml(v,list,{activeFilter:effectiveKey}):'';
-  const extraBand=v==='ai'&&typeof aiQuotaBandHtml==='function'?aiQuotaBandHtml(list):groupNote(v,list);
+  const extraBand=v==='ai'&&typeof aiQuotaBandHtml==='function'?aiQuotaBandHtml(list):attentionBandHtml(list)+groupNote(v,list);
   return {html:list.length?catBand+extraBand+groupHtml({id:v,title:cats[v].name,list:displayList,reorder:!effectiveKey,head:false}):viewEmpty(`<span class="g-icon">${icon(v)}</span>`,tr('还没有{name}',{name:esc(cats[v].name)}),`<button class="button" data-action="add-asset" data-id="${v}">${ui('plus')}${tr('添加')}</button>`),count:displayList.length};
  }
  const mix=mixOf(v);
