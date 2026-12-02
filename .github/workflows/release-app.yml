@@ -160,7 +160,9 @@ jobs:
           cd "$SITE_DIR"
           # The second language's pages, as tools/publish-site-release.py picks them: zh/ when the site has it, else en/.
           second=zh; [ -f zh/index.html ] || second=en
-          git add index.html "$second/index.html" downloads/index.html "$second/downloads/index.html" downloads/latest.json "downloads/Assetboard-macOS-arm64-$VERSION.zip" "downloads/Assetboard-macOS-arm64-$VERSION.dmg"
+          # -A downloads: the new installers in, the previous ones (removed by publish-site-release.py) out.
+          git add index.html "$second/index.html" "$second/downloads/index.html"
+          git add -A downloads
           git diff --cached --check
           git -c user.name=lihaosong-code -c user.email=207678397+lihaosong-code@users.noreply.github.com commit -m "Release notarized Assetboard $VERSION"
           site_commit="$(git rev-parse HEAD)"
