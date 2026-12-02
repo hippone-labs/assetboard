@@ -15,6 +15,7 @@ const CROPS={
  add:[508,316,670,420],        // the 添加资产 window
  live:[256,92,1040,500],       // the 实时 figure and the server group with its readings
  sleep:[1300,96,376,440],      // the inspector: 休眠, 保活 and 平台状态
+ attention:[244,88,1032,400],  // the domains' summary, the 需要留意 band and the rows under it
 };
 const cropOf=file=>CROPS[file.replace(/^app-/,'').replace(/-(dark|light)-(zh|en)\.png$/,'')];
 
@@ -22,7 +23,7 @@ const cropOf=file=>CROPS[file.replace(/^app-/,'').replace(/-(dark|light)-(zh|en)
  const [from,to]=process.argv.slice(2);
  if(!from||!to){console.error('usage: node tools/site-screenshots-webp.js <png-dir> <out-dir>');process.exit(2);}
  const files=fs.readdirSync(from).filter(f=>/^app-[a-z-]+-(zh|en)\.png$/.test(f)).sort();
- if(files.length!==24)throw new Error(`expected 24 screenshots in ${from}, found ${files.length}`);
+ if(files.length!==26)throw new Error(`expected 26 screenshots in ${from}, found ${files.length}`);
  fs.mkdirSync(to,{recursive:true});
  const browser=await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM?{executablePath:process.env.PLAYWRIGHT_CHROMIUM}:{}),page=await browser.newPage();
  try{

@@ -22,7 +22,7 @@ shot() { # name, then the app's arguments
 for lang in zh en; do
   shot "app-dark-$lang" --lang "$lang" --dark --open-asset=demo-d1
   shot "app-themes-light-$lang" --lang "$lang" --light --open-asset=demo-d1 --open-theme
-  # The site's feature section: what is due, what it costs, a project's costs, the year's dates, what runs where, live readings,
+  # The site's feature section: what is due, what it costs, a project's costs, the year's dates, what runs where, live readings, what needs a look,
   # free-tier sleep.
   shot "app-upcoming-dark-$lang" --lang "$lang" --dark --open-view=upcoming --layout=list --open-asset=demo-d1
   shot "app-cost-dark-$lang" --lang "$lang" --dark --open-asset=demo-d1 --open-cost
@@ -31,6 +31,8 @@ for lang in zh en; do
   shot "app-panorama-dark-$lang" --lang "$lang" --dark --panorama
   shot "app-live-dark-$lang" --lang "$lang" --dark --open-asset=demo-s1
   shot "app-sleep-dark-$lang" --lang "$lang" --dark --open-asset=demo-db2
+  # 需要留意 on top of a category view: the domains, whose demo has a domain in its redemption period.
+  shot "app-attention-dark-$lang" --lang "$lang" --dark --open-view=domain
   # Adding a record, the month calendar and the grid.
   shot "app-add-dark-$lang" --lang "$lang" --dark --open-add
   shot "app-calendar-dark-$lang" --lang "$lang" --dark --open-view=upcoming --layout=calendar
