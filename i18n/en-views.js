@@ -389,6 +389,10 @@ Object.assign(I18N.en,{
  '降价':'Price drop',
  '未扣款':'Not charged',
  '付款':'Payments',
+ // 需要留意 on top of a category view (app.js)
+ '需要留意':'Needs a look',
+ '{n} 项，先列最急的 {m} 项':['{n} item, the {m} most urgent first','{n} items, the {m} most urgent first'],
+ '优惠 {end} 结束，之后 {regular}':'Offer ends {end}, then {regular}',
  // AI 额度 (features.js, app.js, ai-usage-view.js)
  'AI 额度与用量':'AI usage and limits',
  '读本机 AI 工具（Claude Code、Codex、Cursor、Copilot、Grok CLI、opencode、Antigravity）的用量文件，并用各工具自己的登录读它的额度接口，在 AI 订阅上显示额度、重置时间和本期用量；只读数字，不读对话内容':'Reads the usage files of AI tools on this Mac (Claude Code, Codex, Cursor, Copilot, Grok CLI, opencode, Antigravity) and asks each tool\'s usage endpoint with its own login, and shows limits, reset times and this period\'s usage on your AI plans; numbers only, never conversations',

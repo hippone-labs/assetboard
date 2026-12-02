@@ -86,7 +86,7 @@ python3 -m http.server 4317 --bind 127.0.0.1
 
 ## Themes & Views
 
-Choose between **Quiet** (light/dark, hairlines, structured columns) and **Fridge magnets** (4 doors with tilted draggable panels, tape, magnets, and a tiny pixel mascot). Turn on **Privacy mode** (eye icon in the top bar) anytime to mask names, accounts, and IPs for safe screenshots.
+Choose between **Quiet** (light/dark, hairlines, structured columns) and **Fridge magnets** (4 doors with tilted draggable panels, tape, magnets, and a tiny pixel mascot). Turn on **Privacy mode** (eye icon in the top bar) anytime to mask names, accounts, and IPs for safe screenshots. Every category view opens with a **Needs a look** box: one line per item that is offline, on hold, past due, due within a week, or whose offer ends soon, most urgent first.
 
 | | |
 | --- | --- |

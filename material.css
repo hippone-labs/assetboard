@@ -2662,6 +2662,7 @@ body.drag-active #board .wall .row .r-main>.r-line:first-child{padding-right:0}
 .aq-line>span{flex:1;min-width:0;overflow-wrap:anywhere}
 .aq-line .dot{position:absolute;left:2px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:var(--muted)}
 .aq-line.amber .dot{background:var(--dot-amber)}
+.aq-line.red .dot{background:var(--dot-red)}
 .aq-wins{display:grid;gap:4px;min-width:0}
 .aq-win{display:flex}
 .ai-usage .aq-vendors{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:0;border-top:1px solid var(--hairline)}
