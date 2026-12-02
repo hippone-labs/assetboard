@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Stage a notarized release in a clean site clone, without deploying or pushing: the disk image people download from the pages and the
-zip the in-app update reads from latest.json."""
+zip the in-app update reads from latest.json. Only the new release stays on the site: earlier installers and their rows in the
+downloads pages are removed (GitHub Releases keeps every version)."""
 import argparse
 import datetime
 import hashlib
@@ -69,9 +70,10 @@ def stage(site, archive, disk_image, version, notes):
            f'<code title="{image_digest}">{image_digest[:8]}…{image_digest[-8:]}</code></span></li>')
     for history in [site / "downloads/index.html", second / "downloads/index.html"]:
         text = pages.get(history, history.read_text())
-        if text.count('<ul class="versions">') != 1:
+        text, count = re.subn(r'<ul class="versions">.*?</ul>', lambda _: f'<ul class="versions">{row}\n</ul>', text, flags=re.S)
+        if count != 1:
             raise ValueError(f"Unexpected downloads history layout: {history.relative_to(site)}")
-        pages[history] = text.replace('<ul class="versions">', '<ul class="versions">' + row, 1)
+        pages[history] = text
     # Every page names the release's minimum macOS (major version only), in either language.
     major = minimum.split('.')[0]
     for path in [site / "index.html", second / "index.html", site / "downloads/index.html", second / "downloads/index.html"]:
@@ -82,6 +84,9 @@ def stage(site, archive, disk_image, version, notes):
         pages[path] = text
     shutil.copyfile(archive, destination)
     shutil.copyfile(disk_image, image_destination)
+    for earlier in (site / "downloads").glob("Assetboard-macOS-arm64-*"):
+        if earlier.name not in (name, image) and earlier.suffix in (".zip", ".dmg"):
+            earlier.unlink()
     for path, text in pages.items():
         path.write_text(text)
     # notesByLanguage is what the app shows, its own language first; notes, English then Chinese, is for apps that predate it.

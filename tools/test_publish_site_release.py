@@ -31,6 +31,8 @@ class ReleaseTests(unittest.TestCase):
         for path, words in [('downloads/index.html', 'macOS 27 或更高'), ('en/downloads/index.html', 'macOS 27 or later')]:
             (self.site / path).write_text(f'<p>{words}</p><ul class="versions">\n  <li>Previous release</li></ul>')
         (self.site / 'downloads/latest.json').write_text(json.dumps({'version': '0.6.2'}))
+        for name in ['Assetboard-macOS-arm64-0.6.2.zip', 'Assetboard-macOS-arm64-0.6.2.dmg']:
+            (self.site / 'downloads' / name).write_bytes(b'previous release')
         self.archive = root / 'Assetboard-macOS-arm64-0.6.3.zip'
         self.image = root / 'Assetboard-macOS-arm64-0.6.3.dmg'
         self.image.write_bytes(b'final stapled disk image')
@@ -63,8 +65,13 @@ class ReleaseTests(unittest.TestCase):
         for path, words in [('downloads/index.html', 'macOS 15 或更高'), ('en/downloads/index.html', 'macOS 15 or later')]:
             text = (self.site / path).read_text()
             self.assertIn(words, text)
-            self.assertLess(text.index('Assetboard 0.6.3'), text.index('Previous release'))
+            self.assertIn('Assetboard 0.6.3', text)
+            self.assertNotIn('Previous release', text, 'only the new release is listed')
+            self.assertEqual(text.count('<li>'), 1)
             self.assertIn(f'<code title="{digest}">{digest[:8]}…{digest[-8:]}</code>', text)
+        self.assertEqual(sorted(p.name for p in (self.site / 'downloads').iterdir()),
+                         ['Assetboard-macOS-arm64-0.6.3.dmg', 'Assetboard-macOS-arm64-0.6.3.zip', 'index.html', 'latest.json'],
+                         'earlier installers are removed')
         with self.assertRaisesRegex(ValueError, 'newer'):
             publisher.stage(self.site, self.archive, self.image, '0.6.3', 'Repeat')
 
@@ -84,7 +91,9 @@ class ReleaseTests(unittest.TestCase):
         for path, words in [('downloads/index.html', 'macOS 15 or later'), ('zh/downloads/index.html', 'macOS 15 或更高')]:
             text = (self.site / path).read_text()
             self.assertIn(words, text)
-            self.assertLess(text.index('Assetboard 0.6.3'), text.index('Previous release'))
+            self.assertIn('Assetboard 0.6.3', text)
+            self.assertNotIn('Previous release', text, 'only the new release is listed')
+            self.assertEqual(text.count('<li>'), 1)
         self.assertFalse((self.site / 'en').exists())
 
     def test_rejects_missing_notes_existing_archive_and_changed_layout(self):
@@ -106,6 +115,7 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'layout'):
             publisher.stage(self.site, self.archive, self.image, '0.6.3', 'Notes')
         self.assertFalse(destination.exists())
+        self.assertTrue((self.site / 'downloads/Assetboard-macOS-arm64-0.6.2.zip').exists(), 'a failed release keeps the previous one')
 
     def test_minimum_system_comes_from_the_app_in_the_archive(self):
         for info, message in [(None, 'Info.plist'), ({'CFBundleShortVersionString': '0.6.2', 'LSMinimumSystemVersion': '15.0'}, 'CFBundleShortVersionString'),
